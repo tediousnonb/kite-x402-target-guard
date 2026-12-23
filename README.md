@@ -94,6 +94,14 @@ Default network values:
 See [OpenAPI](docs/openapi.yaml) and [architecture](docs/ARCHITECTURE.md) for
 the detailed protocol and security boundaries.
 
+## Request boundaries
+
+Target Guard validates the evaluation request before any policy decision is
+made. Malformed JSON, unsupported content encodings and oversized bodies are
+rejected with a 4xx response and never reach facilitator settlement. Target
+Guard evaluates the destination only; it does not forward requests to the
+target URL.
+
 ## Docker
 
 ```bash
