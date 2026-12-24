@@ -37,6 +37,18 @@ function setSample() {
   elements.message.textContent = "Sample loaded. Change any field to test a blocked decision.";
 }
 
+function isRenderableResult(result) {
+  return (
+    result !== null &&
+    typeof result === "object" &&
+    typeof result.allowed === "boolean" &&
+    typeof result.score === "number" &&
+    Number.isFinite(result.score) &&
+    Array.isArray(result.findings) &&
+    Array.isArray(result.resolvedAddresses)
+  );
+}
+
 function renderResult(result) {
   elements.empty.hidden = true;
   elements.content.hidden = false;
@@ -72,11 +84,19 @@ async function evaluate() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ url: elements.url.value.trim(), challenge }),
     });
-    const body = await response.json();
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new Error(`Unexpected response (${response.status})`);
+    }
     if (response.status === 402) {
       throw new Error("This deployment requires x402 payment. Use an x402 client with the returned challenge.");
     }
-    if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
+    if (!response.ok) throw new Error(body?.error ?? `Request failed (${response.status})`);
+    if (!isRenderableResult(body?.result)) {
+      throw new Error("Evaluation returned an unexpected result payload.");
+    }
     renderResult(body.result);
     await loadHistory();
   } catch (error) {
