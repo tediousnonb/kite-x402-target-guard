@@ -49,6 +49,23 @@ function isRenderableResult(result) {
   );
 }
 
+function assertRenderableResultGuard() {
+  const cases = [
+    [null, false],
+    [{}, false],
+    [{ allowed: true, score: Number.NaN, findings: [], resolvedAddresses: [] }, false],
+    [{ allowed: false, score: 0, findings: "nope", resolvedAddresses: [] }, false],
+    [{ allowed: true, score: 0, findings: [], resolvedAddresses: [] }, true],
+  ];
+  for (const [payload, expected] of cases) {
+    if (isRenderableResult(payload) !== expected) {
+      console.warn("isRenderableResult guard mismatch", payload);
+      return false;
+    }
+  }
+  return true;
+}
+
 function renderResult(result) {
   elements.empty.hidden = true;
   elements.content.hidden = false;
@@ -141,4 +158,5 @@ byId("sample-button").addEventListener("click", setSample);
 elements.submit.addEventListener("click", evaluate);
 byId("refresh-history").addEventListener("click", loadHistory);
 setSample();
+assertRenderableResultGuard();
 loadHistory();
