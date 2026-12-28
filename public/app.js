@@ -123,10 +123,32 @@ async function evaluate() {
   }
 }
 
+function isRenderableHistoryEntry(entry) {
+  return (
+    entry !== null &&
+    typeof entry === "object" &&
+    typeof entry.allowed === "boolean" &&
+    typeof entry.score === "number" &&
+    Number.isFinite(entry.score)
+  );
+}
+
 async function loadHistory() {
   try {
     const response = await fetch("/v1/audits?limit=10");
-    const { entries } = await response.json();
+    if (!response.ok) {
+      throw new Error(`History request failed (${response.status})`);
+    }
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      throw new Error("Unexpected history response");
+    }
+    const entries = body?.entries;
+    if (!Array.isArray(entries)) {
+      throw new Error("History payload was malformed");
+    }
     elements.history.replaceChildren();
     if (!entries.length) {
       const empty = document.createElement("p");
@@ -138,14 +160,18 @@ async function loadHistory() {
       const row = document.createElement("div");
       row.className = "history-row";
       const time = document.createElement("time");
-      time.textContent = new Date(entry.createdAt).toLocaleTimeString();
+      const createdAt = entry?.createdAt ? new Date(entry.createdAt) : null;
+      time.textContent = createdAt && !Number.isNaN(createdAt.getTime())
+        ? createdAt.toLocaleTimeString()
+        : "—";
       const host = document.createElement("span");
-      host.textContent = entry.hostname ?? "invalid target";
+      host.textContent = entry?.hostname ?? "invalid target";
       const decision = document.createElement("strong");
-      decision.className = entry.allowed ? "allowed" : "blocked";
-      decision.textContent = entry.allowed ? "ALLOWED" : "BLOCKED";
+      const allowed = isRenderableHistoryEntry(entry) ? entry.allowed : false;
+      decision.className = allowed ? "allowed" : "blocked";
+      decision.textContent = allowed ? "ALLOWED" : "BLOCKED";
       const score = document.createElement("small");
-      score.textContent = `risk ${entry.score}`;
+      score.textContent = isRenderableHistoryEntry(entry) ? `risk ${entry.score}` : "risk —";
       row.append(time, host, decision, score);
       elements.history.append(row);
     }
