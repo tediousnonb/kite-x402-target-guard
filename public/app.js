@@ -66,6 +66,15 @@ function assertRenderableResultGuard() {
   return true;
 }
 
+function isRenderableFinding(finding) {
+  return (
+    finding !== null &&
+    typeof finding === "object" &&
+    typeof finding.code === "string" &&
+    typeof finding.message === "string"
+  );
+}
+
 function renderResult(result) {
   elements.empty.hidden = true;
   elements.content.hidden = false;
@@ -77,8 +86,9 @@ function renderResult(result) {
   elements.badge.textContent = result.allowed ? "Payment target allowed" : "Payment blocked";
   elements.badge.className = `badge ${result.allowed ? "allowed" : "blocked"}`;
   elements.findings.replaceChildren();
-  const findings = result.findings.length
-    ? result.findings
+  const validFindings = result.findings.filter(isRenderableFinding);
+  const findings = validFindings.length
+    ? validFindings
     : [{ code: "POLICY_PASS", message: "All configured checks passed." }];
   for (const finding of findings) {
     const item = document.createElement("li");
@@ -165,24 +175,27 @@ async function loadHistory() {
         ? createdAt.toLocaleTimeString()
         : "—";
       const host = document.createElement("span");
-      host.textContent = entry?.hostname ?? "invalid target";
+      host.textContent = typeof entry?.hostname === "string" && entry.hostname
+        ? entry.hostname
+        : "invalid target";
       const decision = document.createElement("strong");
       const allowed = isRenderableHistoryEntry(entry) ? entry.allowed : false;
       decision.className = allowed ? "allowed" : "blocked";
       decision.textContent = allowed ? "ALLOWED" : "BLOCKED";
-      const score = document.createElement("small");
-      score.textContent = isRenderableHistoryEntry(entry) ? `risk ${entry.score}` : "risk —";
-      row.append(time, host, decision, score);
+      row.append(time, host, decision);
       elements.history.append(row);
     }
-  } catch {
-    elements.history.textContent = "History is temporarily unavailable.";
+  } catch (error) {
+    elements.history.replaceChildren();
+    const message = document.createElement("p");
+    message.textContent = error instanceof Error ? error.message : "Unable to load history";
+    elements.history.append(message);
   }
 }
 
-byId("sample-button").addEventListener("click", setSample);
-elements.submit.addEventListener("click", evaluate);
-byId("refresh-history").addEventListener("click", loadHistory);
-setSample();
-assertRenderableResultGuard();
-loadHistory();
+if (typeof document !== "undefined") {
+  assertRenderableResultGuard();
+  setSample();
+  elements.submit?.addEventListener("click", evaluate);
+  loadHistory();
+}
