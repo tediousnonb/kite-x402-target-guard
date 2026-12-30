@@ -11,12 +11,8 @@ export class RateLimitViolationLogger {
   private violations = new Map<string, SecurityViolationLog>();
 
   public logBreach(clientIp: string, endpoint: string, quarantineDurationSeconds = DEFAULT_QUARANTINE_SECONDS): SecurityViolationLog {
-    if (typeof clientIp !== 'string' || clientIp.trim().length === 0) {
-      throw new TypeError('clientIp must be a non-empty string');
-    }
-    if (typeof endpoint !== 'string' || endpoint.trim().length === 0) {
-      throw new TypeError('endpoint must be a non-empty string');
-    }
+    assertNonEmptyString(clientIp, 'clientIp');
+    assertNonEmptyString(endpoint, 'endpoint');
 
     const safeBaseSeconds = normalizeQuarantineSeconds(quarantineDurationSeconds);
     const existing = this.violations.get(clientIp);
@@ -31,6 +27,12 @@ export class RateLimitViolationLogger {
     };
     this.violations.set(clientIp, record);
     return record;
+  }
+}
+
+function assertNonEmptyString(value: unknown, fieldName: string): void {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new TypeError(`${fieldName} must be a non-empty string`);
   }
 }
 
