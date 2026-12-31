@@ -24,6 +24,12 @@ Agent / browser
 Kite facilitator verify/settle
 ```
 
+The service accepts a target URL and the target's x402 `PAYMENT-REQUIRED`
+challenge, then returns a decision and a privacy-safe audit record. It does not
+forward the target request or hold the client's credentials. Callers should
+treat the response as a preflight recommendation and make the final request
+only after applying their own transport and authorization controls.
+
 ## Security boundaries
 
 ![Four policy enforcement layers](assets/policy-checks.svg)
@@ -46,3 +52,7 @@ Kite facilitator verify/settle
    timeout and exact resource binding.
 5. Score each blocking finding at 40 and each warning at 10, capped at 100.
 6. Return the decision and append a privacy-safe audit entry.
+
+The decision is advisory for the caller: a passing result means the supplied
+challenge and target passed the configured policy checks at evaluation time,
+not that the target is safe to contact without normal client-side safeguards.
