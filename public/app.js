@@ -45,7 +45,17 @@ function isRenderableResult(result) {
     typeof result.score === "number" &&
     Number.isFinite(result.score) &&
     Array.isArray(result.findings) &&
-    Array.isArray(result.resolvedAddresses)
+    Array.isArray(result.resolvedAddresses) &&
+    result.resolvedAddresses.every((address) => typeof address === "string") &&
+    (result.target === undefined ||
+      result.target === null ||
+      (typeof result.target === "object" &&
+        (result.target.hostname === undefined || typeof result.target.hostname === "string"))) &&
+    (result.selectedOffer === undefined ||
+      result.selectedOffer === null ||
+      (typeof result.selectedOffer === "object" &&
+        (result.selectedOffer.network === undefined || typeof result.selectedOffer.network === "string") &&
+        (result.selectedOffer.amount === undefined || typeof result.selectedOffer.amount === "string")))
   );
 }
 
@@ -55,6 +65,9 @@ function assertRenderableResultGuard() {
     [{}, false],
     [{ allowed: true, score: Number.NaN, findings: [], resolvedAddresses: [] }, false],
     [{ allowed: false, score: 0, findings: "nope", resolvedAddresses: [] }, false],
+    [{ allowed: true, score: 0, findings: [], resolvedAddresses: [123] }, false],
+    [{ allowed: true, score: 0, findings: [], resolvedAddresses: [], target: { hostname: 42 } }, false],
+    [{ allowed: true, score: 0, findings: [], resolvedAddresses: [], selectedOffer: { amount: 100 } }, false],
     [{ allowed: true, score: 0, findings: [], resolvedAddresses: [] }, true],
   ];
   for (const [payload, expected] of cases) {
@@ -139,7 +152,9 @@ function isRenderableHistoryEntry(entry) {
     typeof entry === "object" &&
     typeof entry.allowed === "boolean" &&
     typeof entry.score === "number" &&
-    Number.isFinite(entry.score)
+    Number.isFinite(entry.score) &&
+    (entry.hostname === undefined || entry.hostname === null || typeof entry.hostname === "string") &&
+    (entry.createdAt === undefined || entry.createdAt === null || typeof entry.createdAt === "string")
   );
 }
 
@@ -160,13 +175,16 @@ async function loadHistory() {
       throw new Error("History payload was malformed");
     }
     elements.history.replaceChildren();
-    if (!entries.length) {
+    const renderableEntries = entries.filter(isRenderableHistoryEntry);
+    if (!renderableEntries.length) {
       const empty = document.createElement("p");
-      empty.textContent = "No decisions recorded in this process yet.";
+      empty.textContent = entries.length
+        ? "No valid decisions recorded in this process yet."
+        : "No decisions recorded in this process yet.";
       elements.history.append(empty);
       return;
     }
-    for (const entry of entries) {
+    for (const entry of renderableEntries) {
       const row = document.createElement("div");
       row.className = "history-row";
       const time = document.createElement("time");
@@ -177,25 +195,21 @@ async function loadHistory() {
       const host = document.createElement("span");
       host.textContent = typeof entry?.hostname === "string" && entry.hostname
         ? entry.hostname
-        : "invalid target";
-      const decision = document.createElement("strong");
-      const allowed = isRenderableHistoryEntry(entry) ? entry.allowed : false;
-      decision.className = allowed ? "allowed" : "blocked";
-      decision.textContent = allowed ? "ALLOWED" : "BLOCKED";
-      row.append(time, host, decision);
+        : "—";
+      row.append(time, host);
       elements.history.append(row);
     }
   } catch (error) {
     elements.history.replaceChildren();
     const message = document.createElement("p");
-    message.textContent = error instanceof Error ? error.message : "Unable to load history";
+    message.textContent = error instanceof Error ? error.message : "Failed to load history";
     elements.history.append(message);
   }
 }
 
 if (typeof document !== "undefined") {
   assertRenderableResultGuard();
+  elements.submit.addEventListener("click", evaluate);
   setSample();
-  elements.submit?.addEventListener("click", evaluate);
   loadHistory();
 }
