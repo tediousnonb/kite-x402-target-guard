@@ -6,6 +6,8 @@ export interface SecurityViolationLog {
 }
 
 const DEFAULT_QUARANTINE_SECONDS = 300;
+const MAX_QUARANTINE_SECONDS = 24 * 60 * 60;
+const MAX_VIOLATION_COUNT = 1_000_000;
 
 export class RateLimitViolationLogger {
   private violations = new Map<string, SecurityViolationLog>();
@@ -16,7 +18,7 @@ export class RateLimitViolationLogger {
 
     const safeBaseSeconds = normalizeQuarantineSeconds(quarantineDurationSeconds);
     const existing = this.violations.get(clientIp);
-    const count = (existing?.violationCount || 0) + 1;
+    const count = Math.min((existing?.violationCount || 0) + 1, MAX_VIOLATION_COUNT);
     const quarantinedUntil = Date.now() + quarantineDurationDuration(count, safeBaseSeconds) * 1000;
 
     const record: SecurityViolationLog = {
@@ -40,7 +42,7 @@ function normalizeQuarantineSeconds(value: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     return DEFAULT_QUARANTINE_SECONDS;
   }
-  return value;
+  return Math.min(value, MAX_QUARANTINE_SECONDS);
 }
 
 function quarantineDurationDuration(count: number, baseSec: number): number {
